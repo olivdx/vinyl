@@ -1,6 +1,116 @@
 {
  "albums": [
   {
+   "id": "99",
+   "title": "99%",
+   "by": "RPT MCK",
+   "added": "2026-11-13T02:18:36.893Z",
+   "cover": "covers/99.jpg",
+   "discs": 1,
+   "sides": [
+    {
+     "id": "99-a",
+     "album": "99",
+     "disc": 1,
+     "side": "A",
+     "title": "Side A",
+     "dir": "assets/99/a/",
+     "tracks": [
+      {
+       "title": "00",
+       "by": "RPT MCK",
+       "len": 34
+      },
+      {
+       "title": "Chìm Sâu",
+       "by": "RPT MCK, Trung Trần",
+       "len": 156
+      },
+      {
+       "title": "Suit & Tie",
+       "by": "RPT MCK",
+       "len": 53
+      },
+      {
+       "title": "Va Vào Giai Điệu Này",
+       "by": "RPT MCK",
+       "len": 190
+      },
+      {
+       "title": "Tối Nay Ta Đi Đâu Nhờ",
+       "by": "RPT MCK",
+       "len": 105
+      },
+      {
+       "title": "Chỉ Một Đêm Nữa Thôi",
+       "by": "RPT MCK",
+       "len": 142
+      },
+      {
+       "title": "Thôi Em Đừng Đi",
+       "by": "RPT MCK, Trung Trần",
+       "len": 173
+      },
+      {
+       "title": "50/50",
+       "by": "RPT MCK",
+       "len": 61
+      },
+      {
+       "title": "Cuốn Cho Anh Một Điếu Nữa Đi",
+       "by": "RPT MCK",
+       "len": 186
+      }
+     ]
+    },
+    {
+     "id": "99-b",
+     "album": "99",
+     "disc": 1,
+     "side": "B",
+     "title": "Side B",
+     "dir": "assets/99/b/",
+     "tracks": [
+      {
+       "title": "Show Me Love",
+       "by": "RPT MCK",
+       "len": 155
+      },
+      {
+       "title": "Tại Vì Sao",
+       "by": "RPT MCK",
+       "len": 203
+      },
+      {
+       "title": "Thờ Er",
+       "by": "RPT MCK",
+       "len": 98
+      },
+      {
+       "title": "Ai Mới Là Kẻ Xấu Xa",
+       "by": "RPT MCK",
+       "len": 193
+      },
+      {
+       "title": "Anh Đã Ổn Hơn",
+       "by": "RPT MCK",
+       "len": 194
+      },
+      {
+       "title": "Badtrip",
+       "by": "RPT MCK",
+       "len": 159
+      },
+      {
+       "title": "99",
+       "by": "RPT MCK",
+       "len": 172
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "suy",
    "title": "Suy",
    "by": "Various artists",
