@@ -76,6 +76,20 @@ export class Renderer {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
     if (!gl) throw new Error('WebGL2 is required');
     this.canvas = canvas;
+    // The browser can take the GL context away (GPU process restart, driver reset, the machine waking up): the canvas
+    // then goes white. Ask for it back, and when it comes build everything again and put the record back on.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.build();
+      if (this.lastRecord) this.setRecord(...this.lastRecord);
+      this.lost = false;
+    });
+    this.build();
+  }
+
+  // every GL object the deck needs; run again after the context has been lost and restored
+  build() {
+    const gl = this.gl;
     this.std = G.program(gl, STD_VS, STD_FS); this.rec = G.program(gl, REC_VS, REC_FS); this.dep = G.program(gl, STD_VS, DEPTH_FS);
     const m = (d) => G.mesh(gl, d), L = G.lathe, at = (d, x, y, z = 0) => [d, [x, y, z]];
     const foot = L([[0, FLOOR_Z], [0.026, FLOOR_Z], [0.028, FLOOR_Z + 0.002], [0.028, -0.066], [0.024, -0.062], [0, -0.062]], 32);
@@ -142,6 +156,7 @@ export class Renderer {
     this.lvp = G.mul(G.ortho(-0.46, 0.46, -0.46, 0.46, 0.3, 1.7), G.lookAt(eye, c).m);
     this.shadowReady = false;
     this.info = null; this.cam = null;
+    this.labelKey = null; this.visSrc = null;             // nothing is on the textures yet
     this.setLabel(['']);
     gl.enable(gl.DEPTH_TEST);
   }
@@ -179,6 +194,7 @@ export class Renderer {
 
   // rec: record metadata (rTab, thetaEnd, warp, ecc, scratches, condition, tracks); vis: { data, cols, rows }
   setRecord(rec, vis) {
+    this.lastRecord = [rec, vis];
     const gl = this.gl, lut = new Float32Array(2048), rLo = R_LOCK - 0.002, rHi = R_LEADIN + 0.002;
     for (let i = 0; i < 2048; i++) lut[i] = thetaForRadius(rec.rTab, rLo + (rHi - rLo) * i / 2047) / TAU;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -260,6 +276,7 @@ export class Renderer {
   // st: { thp, al, zt (stylus height above the disc), zoom, az, el, motor, rpm, lever (0 down .. 1 up),
   //       res (backing-store scale, 1 = full), keepShadow (reuse the last shadow map) }
   draw(st) {
+    if (this.lost) return;
     const gl = this.gl, c = this.canvas, m = this.m, I = G.ident(), info = this.info, ecc = info ? info.ecc : [0, 0];
     const dpr = Math.min(2, window.devicePixelRatio || 1) * (st.res ?? 1), w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
