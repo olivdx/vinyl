@@ -1,6 +1,121 @@
 {
  "albums": [
   {
+   "id": "anh-sang-man-dem",
+   "title": "Ánh Sáng Màn Đêm",
+   "by": "GREY D",
+   "added": "2026-11-18T01:34:18.744Z",
+   "cover": "covers/anh-sang-man-dem.jpg",
+   "discs": 2,
+   "sides": [
+    {
+     "id": "anh-sang-man-dem-a",
+     "album": "anh-sang-man-dem",
+     "disc": 1,
+     "side": "A",
+     "title": "Side A",
+     "dir": "assets/anh-sang-man-dem/a/",
+     "tracks": [
+      {
+       "title": "Hoá Ra…",
+       "by": "GREY D",
+       "len": 204
+      },
+      {
+       "title": "Yêu Em Như…",
+       "by": "GREY D",
+       "len": 161
+      },
+      {
+       "title": "Mộng Tình",
+       "by": "GREY D",
+       "len": 199
+      }
+     ]
+    },
+    {
+     "id": "anh-sang-man-dem-b",
+     "album": "anh-sang-man-dem",
+     "disc": 1,
+     "side": "B",
+     "title": "Side B",
+     "dir": "assets/anh-sang-man-dem/b/",
+     "tracks": [
+      {
+       "title": "Đôi Mắt Kẻ Tình Si",
+       "by": "GREY D, MIN",
+       "len": 198
+      },
+      {
+       "title": "Mới Hôm Qua",
+       "by": "GREY D",
+       "len": 197
+      },
+      {
+       "title": "Tựa Đầu",
+       "by": "GREY D",
+       "len": 211
+      },
+      {
+       "title": "Hơi Thở Của Gió",
+       "by": "GREY D",
+       "len": 153
+      }
+     ]
+    },
+    {
+     "id": "anh-sang-man-dem-c",
+     "album": "anh-sang-man-dem",
+     "disc": 2,
+     "side": "C",
+     "title": "Side C",
+     "dir": "assets/anh-sang-man-dem/c/",
+     "tracks": [
+      {
+       "title": "họa nhạc dưới ánh trăng",
+       "by": "GREY D",
+       "len": 300
+      },
+      {
+       "title": "tối nay 2h",
+       "by": "GREY D",
+       "len": 202
+      },
+      {
+       "title": "ánh sáng • màn đêm",
+       "by": "GREY D",
+       "len": 214
+      }
+     ]
+    },
+    {
+     "id": "anh-sang-man-dem-d",
+     "album": "anh-sang-man-dem",
+     "disc": 2,
+     "side": "D",
+     "title": "Side D",
+     "dir": "assets/anh-sang-man-dem/d/",
+     "tracks": [
+      {
+       "title": "Toidaidot",
+       "by": "GREY D",
+       "len": 196
+      },
+      {
+       "title": "1001 câu trả lời",
+       "by": "GREY D",
+       "len": 182
+      },
+      {
+       "title": "đường về",
+       "by": "GREY D",
+       "len": 193
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "99",
    "title": "99%",
    "by": "RPT MCK",
