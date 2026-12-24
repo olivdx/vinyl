@@ -1,7 +1,7 @@
 //! Groove blocks: `GrooveReader.compute` of public/vinyl/src/groove.js, bit for bit.
 //! JS sums in f64 and rounds only when it stores into a Float32Array. So the sums here run in f64 and in the same
 //! order, with SIMD across the 8 phases (never across the taps), and round only when stored.
-use crate::{BLK, CAP, FINE, R_TAB, UP_T, WALL0, WALL1, ctl};
+use crate::{BLK, CAP, FINE, R_TAB, TAG, UP_T, W_IN, W_OUT, WALL0, WALL1, ctl, set_ctl};
 use core::{arch::wasm32::*, f64::consts::TAU};
 
 const UP: usize = 8;                    // fine samples per cut sample
@@ -10,6 +10,7 @@ const BS: usize = 1024;                 // cut samples per block
 const DB: usize = 2 * BS;               // values per wall of a block
 const M_MAX: f64 = 300.0;               // half-width of the tip in fine samples; FINE, CAP and WALL0/1 are sized for it
 const TAB_PER_REV: f64 = 64.0;
+pub const WLEN: usize = 128;            // offsets per wall in W_IN and W_OUT
 
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
@@ -33,6 +34,43 @@ pub fn groove_radius(theta: f64) -> f64 {
     let p0 = if i > 0 { p(i - 1) } else { 2.0 * p1 - p2 };
     let p3 = if i + 2 < n { p(i + 2) } else { 2.0 * p2 - p1 };
     p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0)))
+}
+
+/// Unwrapped groove angle whose centreline radius is r: `thetaForRadius` of geometry.js on R_TAB. NaN without a record.
+pub fn theta_for_radius(r: f64) -> f64 {
+    let n = (ctl(ctl::R_TAB_LEN) as usize).min(131073);
+    if n == 0 { return f64::NAN; }
+    // SAFETY: only called below with 0 <= i < n; nothing holds a reference into R_TAB.
+    let p = |i: usize| unsafe { R_TAB.ptr().add(i).read() };
+    let (mut lo, mut hi) = (0, n - 1);
+    if r >= p(0) { return 0.0; }
+    if r <= p(hi) { return hi as f64 * TAU / TAB_PER_REV; }
+    while hi - lo > 1 { let m = (lo + hi) >> 1; if p(m) > r { lo = m; } else { hi = m; } }
+    let d = p(lo) - p(hi);
+    (lo as f64 + if d > 0.0 { (p(lo) - r) / d } else { 0.0 }) * TAU / TAB_PER_REV
+}
+
+/// Copy dilated wall offsets [j0, j0 + WLEN) into W_IN and W_OUT, 0 outside the record: `GrooveReader.fill`.
+/// Counts the blocks it computes in the control block.
+pub fn fill(j0: i32) {
+    let n_d = 2 * ctl(ctl::N) as i64;
+    let (mut j, mut o) = (j0 as i64, 0);
+    while o < WLEN {
+        // SAFETY: o < WLEN, s < 32, base + cnt <= DB and o + cnt <= WLEN. Nothing holds a reference into the arrays.
+        unsafe {
+            if j < 0 || j >= n_d { *W_IN.ptr().add(o) = 0.0; *W_OUT.ptr().add(o) = 0.0; j += 1; o += 1; continue; }
+            let b = (j / DB as i64) as i32;
+            let s = (b & 31) as usize;
+            let tag = TAG.ptr().add(s);
+            if *tag != b { groove_compute(b); *tag = b; set_ctl(ctl::COMPUTED, ctl(ctl::COMPUTED) + 1.0); }
+            let base = (j % DB as i64) as usize;
+            let cnt = (WLEN - o).min(DB - base);
+            let from = BLK.ptr().add(s * 2 * DB + base);
+            from.copy_to_nonoverlapping(W_IN.ptr().add(o), cnt);
+            from.add(DB).copy_to_nonoverlapping(W_OUT.ptr().add(o), cnt);
+            j += cnt as i64; o += cnt;
+        }
+    }
 }
 
 /// Compute block `b` into its slot of BLK, for any `b`. TAG is the caller's.
