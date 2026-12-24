@@ -2,8 +2,10 @@
 //! makes typed-array views of them, so the JS and the Rust engine work on the same data.
 use core::{cell::UnsafeCell, mem::zeroed};
 
+pub mod groove;
+
 /// Bump together with `ABI` in wasm-kernel.js whenever the layout or an export changes.
-const ABI: u32 = 1;
+const ABI: u32 = 2;
 
 /// A fixed array shared with JS. 16-byte alignment suits both f64 views and SIMD loads.
 #[repr(C, align(16))]
@@ -35,11 +37,26 @@ layout! {
     RING_L: f32, 512; RING_R: f32, 512;
     W_IN: f32, 128; W_OUT: f32, 128;
     TAG: i32, 32; BLK: f32, 32 * 4096;                          // groove block cache
-    UP: f32, 288; FINE: f32, 8832; CAP: f32, 601;
+    UP: f32, 288; UP_T: f64, 256; FINE: f32, 8832; CAP: f32, 601;   // UP_T: UP by tap instead of by phase, widened
     WALL0: f32, 1136; WALL1: f32, 1136;                         // filled by the load_wall import
     R_TAB: f64, 131073;                                         // 2048 turns of groove
     CTL: f64, 128;                                              // control block
     OUT_L: f32, 8192; OUT_R: f32, 8192;
+}
+
+/// Slots of the control block. Same names and numbers as CTL in wasm-kernel.js.
+pub mod ctl {
+    pub const N: usize = 0;             // samples per wall, 0 without a record
+    pub const SPR: usize = 1;           // samples per revolution
+    pub const R_TAB_LEN: usize = 2;
+    pub const R_SCAN: usize = 3;        // scanning radius of the tip (m)
+}
+
+/// Read one slot of the control block.
+pub fn ctl(slot: usize) -> f64 {
+    assert!(slot < 128);
+    // SAFETY: in bounds, and nothing holds a reference into the array.
+    unsafe { CTL.ptr().add(slot).read() }
 }
 
 #[unsafe(no_mangle)]

@@ -1,7 +1,7 @@
 // Loads engine.wasm and wraps one instance: typed-array views of its fixed memory, plus the record it reads from.
 // Runs in the AudioWorklet and in node, so it is synchronous and uses nothing but WebAssembly itself.
 
-export const ABI = 1;             // bump together with ABI in wasm/src/lib.rs whenever the layout or an export changes
+export const ABI = 2;             // bump together with ABI in wasm/src/lib.rs whenever the layout or an export changes
 
 // Same order and sizes as layout! in wasm/src/lib.rs.
 const F64 = Float64Array, F32 = Float32Array, I32 = Int32Array;
@@ -11,12 +11,15 @@ const LAYOUT = [
   ['ringL', F32, 512], ['ringR', F32, 512],
   ['wIn', F32, 128], ['wOut', F32, 128],
   ['tag', I32, 32], ['blk', F32, 32 * 4096],
-  ['up', F32, 288], ['fine', F32, 8832], ['cap', F32, 601],
+  ['up', F32, 288], ['upT', F64, 256], ['fine', F32, 8832], ['cap', F32, 601],
   ['wall0', F32, 1136], ['wall1', F32, 1136],
   ['rTab', F64, 131073],
   ['ctl', F64, 128],
   ['outL', F32, 8192], ['outR', F32, 8192],
 ];
+
+// Slots of the control block `ctl`. Same names and numbers as `mod ctl` in wasm/src/lib.rs.
+export const CTL = { n: 0, spr: 1, rTabLen: 2, rScan: 3 };
 
 // Nothing may grow the memory after this returns: that would detach every view.
 export function createKernel(bytes, { math = Math, abi = ABI } = {}) {
@@ -47,14 +50,20 @@ export function createKernel(bytes, { math = Math, abi = ABI } = {}) {
 
   // false (and no record) when the radius table does not fit; the caller then has to play it with the JS engine
   function setRecord(r) {
-    rec = null;
-    if (r) {
-      if (r.rTab.length > views.rTab.length) return false;
-      views.rTab.set(r.rTab);
-    }
-    rec = r;
-    return true;
+    const fits = !r || r.rTab.length <= views.rTab.length, { ctl } = views;
+    rec = fits ? r : null;
+    if (rec) views.rTab.set(rec.rTab);
+    ctl[CTL.n] = rec ? rec.n : 0;
+    ctl[CTL.spr] = rec ? rec.spr : 0;
+    ctl[CTL.rTabLen] = rec ? rec.rTab.length : 0;
+    return fits;
   }
 
-  return { exports, views, setRecord, loadWall };
+  // Take over a GrooveReader's coefficients: `up` has 32 taps per phase, `upT` the 8 phases of each tap side by side.
+  function setGroove(up) {
+    views.up.set(up);
+    for (let t = 0; t < 32; t++) for (let p = 0; p < 8; p++) views.upT[t * 8 + p] = up[p * 32 + t];
+  }
+
+  return { exports, views, setRecord, setGroove, loadWall };
 }
