@@ -1,6 +1,7 @@
 // Engine scenarios shared by the engine tests (golden, and later the JS/WASM parity tests).
 import { makeRecord, CLEAN } from './lib.mjs';
 import { DEFAULT_CONDITION } from '../public/vinyl/src/press.js';
+import { FIELDS } from '../public/vinyl/src/engine.js';
 import { alphaForRadius, grooveRadius, stylusXY, ALPHA_REST, R_LEADIN } from '../public/vinyl/src/geometry.js';
 
 const TAU = 2 * Math.PI, BLOCK = 128, FS = 48000;
@@ -121,3 +122,10 @@ export function snapshot(e, outL, outR) {
     e.cueUp, e.hOn, e.hAl, e.auto, e.autoAl, e.hpOn, e.hpT, e.kick, e.motor, e.brake, e.blown | 0,
     e.wSet, e.reader.computed, ...(e.blownWhy ?? Array(7).fill(NaN)));
 }
+
+// what a value of snapshot() is, for messages; n = samples per block
+const NAMES = [...FIELDS, ...Array.from({ length: 6 }, (_, i) => `s[${i + 26}]`), ...Array.from({ length: 12 }, (_, i) => `fz[${i}]`), ...Array.from({ length: 12 }, (_, i) => `ru[${i}]`),
+  ...['nIn', 'nOut', 'loss', 'cnt', 'peak', 'theta', 'r', 'err', 'vg', 'hc', 'xg'].map((k) => `tel.${k}`),
+  'cueUp', 'hOn', 'hAl', 'auto', 'autoAl', 'hpOn', 'hpT', 'kick', 'motor', 'brake', 'blown', 'wSet', 'computed', ...['xi', 'ze', 'zb', 'al', 'wp', 'xid', 'zed'].map((k) => `blownWhy.${k}`)];
+export const SNAPSHOT_FIELDS = NAMES.length;   // besides the output
+export const fieldName = (i, n) => (i < n ? `outL[${i}]` : i < 2 * n ? `outR[${i - n}]` : NAMES[i - 2 * n]);
