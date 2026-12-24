@@ -11,6 +11,7 @@ const KINDS = {
   clean: () => makeRecord(tones(440, 3000), 4, FS, CLEAN),
   pressed: () => makeRecord(tones(440, 3000), 4, FS, DEFAULT_CONDITION),
   other: () => makeRecord(tones(1000, 150), 4, FS, DEFAULT_CONDITION),
+  long: () => makeRecord(tones(440, 3000), 4.42, FS, DEFAULT_CONDITION),   // its walls end just before a groove block does
 };
 const records = {};
 export const getRecord = (kind) => (records[kind] ??= KINDS[kind]());
@@ -93,6 +94,11 @@ export const SCENARIOS = [
   sc('stop-vertical', 375, { at: { 50: (e) => { e.zb = 1; }, 200: (e) => { e.zb = -0.01; } } }),
   // numerical blow-up guard: it lifts the arm and resets the tip (and a NaN stops the platter); then the needle goes down again
   ...[['xi', 1], ['al', NaN], ['ze', 1], ['zb', NaN]].map(([k, v]) => sc(`blowup-${k}`, 375, { at: { 100: (e) => { e[k] = v; }, 200: playing } })),
+  // run-out where the last groove block ends just past the walls, so that the window read runs on beyond their end
+  sc('run-out-wall-end', 300, {
+    record: 'long',
+    start: (e) => { spin(e); dropAt(e, e.rec.rTab[e.rec.rTab.length - 1], e.rec.thetaEnd - 0.502); },
+  }),
 ];
 
 export function runScenario(sc, makeEngine, onBlock) {

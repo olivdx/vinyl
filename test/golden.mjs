@@ -58,6 +58,7 @@ const CHECKS = {
   'record-change': (t, e) => e.rec === getRecord('other') && t.at(-1).computed > t[149].computed && loud(t),
   'stylus-change': (t, e) => e.stylus === 'microline' && t[150].computed > t[119].computed && t[300].computed > t[269].computed && loud(t),
   controls: (t, e) => Math.abs(e.wp - e.wSet) < 0.2 && e.wSet > 4.5 && e.p.hum === 1 && t.slice(200, 300).every((b) => b.rms > 0.01) && t[449].zb > 2e-3 && Math.abs(e.al - e.hAl) < 2e-3 && e.zb < 0 && touched(t, t.length - 1),
+  'run-out-wall-end': (t, e) => 2 * e.rec.n % 2048 > 1950 && t.some((b, i) => i && t[i - 1].theta - b.theta > 6),
   'run-out-skip': (t, e) => t[150].gn === t[149].gn && t[150].theta < e.rec.thetaEnd,
   // swings out at the limited speed, and lets go on arrival
   'cue-rest': (t, e) => t.some((b, i) => i && b.hAl - t[i - 1].hAl > 0.002) && !e.auto && !e.hOn && e.cueUp && Math.abs(e.al - ALPHA_REST) < 1e-3,
