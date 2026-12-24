@@ -2,7 +2,7 @@
 // Runs in the AudioWorklet and in node, so it is synchronous and needs nothing but WebAssembly itself.
 import { ARM_BETA, PIVOT_X, PIVOT_Y, ALPHA_REST, ALPHA_MIN } from './geometry.js';
 
-export const ABI = 3;             // bump together with ABI in wasm/src/lib.rs whenever the layout or an export changes
+export const ABI = 3;             // bump together with ABI in wasm/src/lib.rs whenever the layout, an export or the sound changes: a browser may have cached an old engine.wasm
 
 // Same order and sizes as layout! in wasm/src/lib.rs.
 const F64 = Float64Array, F32 = Float32Array, I32 = Int32Array;

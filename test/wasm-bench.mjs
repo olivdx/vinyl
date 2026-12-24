@@ -73,6 +73,6 @@ for (const s of styli) for (const v of names) for (const g in GROUPS) {
   line(s, v, g, `${(100 * m[0]).toFixed(1)}%`, ...m.slice(1).map((x) => x.toFixed(3)));
 }
 const LIMIT = 1.05, ratios = styli.map((s) => p99[`${s} wasm`] / p99[`${s} js`]);
-console.log(`verdict: ${ratios.every((r) => r <= LIMIT) ? 'wasm' : 'js'} is the default; p99 of all callbacks, wasm / js: ${styli.map((s, i) => `${s} ${(100 * ratios[i]).toFixed(0)}%`).join(', ')} (limit ${100 * LIMIT}%)`);
+if (!smoke) console.log(`verdict: ${ratios.every((r) => r <= LIMIT) ? 'wasm' : 'js'} is the default; p99 of all callbacks, wasm / js: ${styli.map((s, i) => `${s} ${(100 * ratios[i]).toFixed(0)}%`).join(', ')} (limit ${100 * LIMIT}%)`);
 if (bad) console.error(`wasm-bench: ${bad} rows are missing or not finite`);
 process.exit(smoke && bad ? 1 : 0);

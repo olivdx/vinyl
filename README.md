@@ -72,7 +72,8 @@ drop an image in `public/covers/` and set `cover` on `ALBUM` there (e.g. `'/cove
 The audio engine exists twice: in JavaScript (`engine-core.js`, `groove.js`) and in Rust (`wasm/`), built to
 `public/vinyl/src/engine.wasm`. Rust does the per-sample work: the stylus, arm and platter physics, and the groove
 walls as the tip feels them. Parameters, commands and telemetry stay in `engine.js`. Both give the same output bit
-for bit, which `npm test` checks in Node.
+for bit, which `npm test` checks in Node. If only `test/golden.mjs` fails after a Node upgrade, most likely V8's
+`Math` functions have changed, not the engine: record again with `node test/golden.mjs --update`.
 
 - The page plays with WASM. The **engine** button in the readout (shown while the needle is down) switches to JS and
   back without stopping the music, and the choice is remembered.
@@ -81,7 +82,8 @@ for bit, which `npm test` checks in Node.
   checks that the committed file is what `wasm/` builds.
 
 `node test/wasm-bench.mjs` times each callback (128 samples, 2.67 ms of sound at 48 kHz). On an i7-12700 with Node
-26.14.0, 2026-12-24, median of 5 runs of 10 s:
+26.14.0, 2026-12-24, median of 5 runs of 10 s, with node pinned to the performance cores (left alone, Windows moves it
+to the efficiency cores, where both engines take up to twice as long):
 
 | Stylus | Engine | Load | p50 ms | p99 ms | max ms |
 |---|---|---|---|---|---|
@@ -92,10 +94,11 @@ for bit, which `npm test` checks in Node.
 | microline | JS | 7.6% | 0.139 | 0.638 | 1.994 |
 | | WASM | 4.7% | 0.109 | 0.228 | 2.629 |
 
-WASM is the default because its p99 is lower, but JS was already fast enough on this machine. The slowest callback is
-not better with WASM: it varies from run to run, in either engine's favour. In the browser the figures are coarse
-(Chrome and Edge 159 on Windows, timed with `Date.now`): a median DSP load of 9-11% with WASM and 16-17% with JS.
-Firefox, Safari and phones were not checked. The first switch to JS after loading the page can cost a few slow blocks.
+WASM is the default because its p99 is lower, but JS already had a p99 well inside the 2.67 ms on this machine. The
+slowest callback is not better with WASM: it varies from run to run, in either engine's favour, and can go over. In the
+browser the figures are coarse (Chrome and Edge 159 on Windows, timed with `Date.now`): a median DSP load of 9-11% with
+WASM and 16-17% with JS. Firefox, Safari and phones were not checked. The first switch to JS after loading the page can
+cost a few slow blocks.
 
 Two faster variants are in the Rust code as Cargo features, but they are off and not shipped, because their output is
 not exact. Change against the shipped build, same machine and date, conical / elliptical / microline:
