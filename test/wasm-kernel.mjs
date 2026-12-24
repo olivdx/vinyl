@@ -60,7 +60,7 @@ long.start = (e, ctx) => { e.setRecord({ ...rec, rTab }); start(e, ctx); };
 if (compare(long).views.rTab.some((x) => x !== 0)) fail('long-table: the kernel took the table');
 
 // a generator resumed from a saved state goes on with the same numbers
-const a = rng(12345), b = rng(1), next = (r) => Array.from({ length: 100 }, r);
+const a = rng(12345), b = rng(1), next = (r) => Array.from({ length: 100 }, (_, i) => (i % 3 ? r() : r.gauss()));
 next(a);
 const at = a.state, want = next(a);
 a.state = at; b.state = at;

@@ -113,9 +113,9 @@ export class Engine {
   bump(strength = 1) { this.kick += strength; }   // knock on the plinth
 
   // --- JS or WASM ---
-  // From the next block on. False if there is no kernel, or it has failed.
+  // From the next block on. False, and no change, for an unknown name, or for 'wasm' without a kernel or after it has failed.
   setBackend(name) {
-    if (name === 'wasm' && !this.kernel) return false;
+    if (name !== 'js' && !(name === 'wasm' && this.kernel)) return false;
     if (name !== this.choice) { this.choice = name; this.told = null; }
     return true;
   }

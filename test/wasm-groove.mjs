@@ -60,12 +60,19 @@ for (const b of [-2, -32, -(2 ** 21), -(2 ** 31), 2 ** 21 - 1, 2 ** 21, 2 ** 22,
 
 // --- synthetic walls: every tip width that matters to the search, up to the widest ---
 const spr = 1.8 * FS, h = TAU * 0.1 / spr / 8, n = 4 * BS, rTab = new Float64Array(200).fill(0.1);
-const synthetic = (f, g) => ({ n, spr, rTab, wallIn: Float32Array.from({ length: n }, (_, i) => f(i)), wallOut: Float32Array.from({ length: n }, (_, i) => g(i)) });
+const synthetic = (f, g, o) => { const rec = { n, spr, rTab, ...o }, wall = (f) => Float32Array.from({ length: rec.n }, (_, i) => f(i)); return { ...rec, wallIn: wall(f), wallOut: wall(g) }; };
+const wavy = (i) => 1e-5 * Math.sin(i * 0.3);
 const walls = {
   // so high that the tip is lost in rounding: the peaks tie, and the first may be at the edge, where nothing is refined
   ties: synthetic((i) => [0, 3, 5, 1][i & 3] * 1e15, (i) => [2, 7, 1, 4][i & 3] * 1e15),
   // around -1, where the search starts
   low: synthetic((i) => -1 + 0.3 * Math.sin(i * i), () => -2),
+  // some samples are no number, or a zero of either sign
+  NaN: synthetic((i) => (i % 97 ? 1e-6 * Math.sin(i) : NaN), () => NaN),
+  zeros: synthetic((i) => (i & 1 ? -0 : 0), () => -0),
+  // shorter than one block, with the smallest radius tables
+  'one point': synthetic(wavy, wavy, { n: 300, rTab: Float64Array.of(0.1) }),
+  'two points': synthetic(wavy, wavy, { n: 1, rTab: Float64Array.of(0.1, 0.0999) }),
 };
 for (const [name, rec] of Object.entries(walls)) {
   use(rec);

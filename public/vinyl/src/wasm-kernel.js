@@ -88,7 +88,7 @@ export function createKernel(bytes, { math = Math, abi = ABI } = {}) {
     for (let t = 0; t < 32; t++) for (let p = 0; p < 8; p++) views.upT[t * 8 + p] = up[p * 32 + t];
   }
 
-  const why = [0, 0, 0, 0, 0, 0, 0];   // the engine's blownWhy, if it is set here
+  const why = [0, 0, 0, 0, 0, 0, 0];   // becomes the engine's blownWhy: one array for good, so each blow-up writes over the last (engine-core.js makes a new one)
 
   // Play n samples of the engine `e`, whose arrays are the views and whose record and groove coefficients are set:
   // `process` of engine-core.js, in Rust. When it throws, nothing but the memory has changed. Does not allocate.
