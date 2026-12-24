@@ -25,7 +25,9 @@ export async function fetchKernelBytes(url, { timeoutMs = 3000, fetch = globalTh
   const late = new Promise((resolve) => { timer = setTimeout(() => { resolve(null); ctl.abort(); }, timeoutMs); });
   const load = (async () => {
     const res = await fetch(url, { signal: ctl.signal });
-    return res.ok ? await res.arrayBuffer() : null;
+    if (res.ok) return await res.arrayBuffer();
+    ctl.abort();                                           // nobody will read the body of an error page
+    return null;
   })().catch(() => null);
   try { return await Promise.race([load, late]); } finally { clearTimeout(timer); }
 }
