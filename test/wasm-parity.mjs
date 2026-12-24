@@ -9,12 +9,15 @@ const fail = (msg) => { console.error('wasm-parity: FAILED ' + msg); process.exi
 const find = (name) => SCENARIOS.find((sc) => sc.name === name);
 const track = find('track-elliptical-48000-pressed');
 
-// what a block leaves behind, and the wall window that the engine reads
-const state = (e, L, R) => ({ snap: snapshot(e, L, R), wj0: e.wj0, wIn: e.wIn.slice(), wOut: e.wOut.slice() });
+// what a block leaves behind, with the arrays that snapshot() omits
+const state = (e, L, R) => ({ snap: snapshot(e, L, R), wj0: e.wj0, wIn: e.wIn.slice(), wOut: e.wOut.slice(), ringL: e.ringL.slice(), ringR: e.ringR.slice(), tag: e.reader.tag.slice() });
+const same = (where, name, want, got) => { const i = want.findIndex((v, j) => !Object.is(v, got[j])); if (i >= 0) fail(`${where}: ${name}[${i}] is ${got[i]}, expected ${want[i]}`); };
 function compare(where, want, got, except = []) {
   const n = (want.snap.length - SNAPSHOT_FIELDS) / 2;
   const i = want.snap.findIndex((v, j) => !Object.is(v, got.snap[j]) && !except.includes(fieldName(j, n)));
   if (i >= 0 || want.snap.length !== got.snap.length) fail(`${where}: ${fieldName(i, n)} is ${got.snap[i]}, expected ${want.snap[i]}`);
+  same(where, 'ringL', want.ringL, got.ringL); same(where, 'ringR', want.ringR, got.ringR);
+  if (!except.includes('computed')) same(where, 'tag', want.tag, got.tag);   // the cache is emptied by a recovery
   if (want.wj0 < 0 || got.wj0 < 0) return;
   // the two windows may start at different places, but hold the same offsets where they overlap
   for (const k of ['wIn', 'wOut']) for (let j = Math.max(want.wj0, got.wj0); j < Math.min(want.wj0, got.wj0) + 128; j++)
@@ -22,7 +25,7 @@ function compare(where, want, got, except = []) {
 }
 const plain = (sc) => {
   const want = [];
-  runScenario(sc, (fs) => new Engine(fs), (i, e, L, R) => want.push(state(e, L, R)));
+  runScenario(sc, (fs) => new Engine(fs), (i, e, L, R) => { want.push(state(e, L, R)); want.blk = e.reader.blk; });
   return want;
 };
 
@@ -47,6 +50,7 @@ function play(sc, want, { after, except, sin } = {}) {
     compare(`${sc.name}, block ${i} (${e.backend})`, want[i], state(e, L, R), except?.(i, e));
     after?.(i, e, log);
   });
+  if (!log.reasons.some((why) => /boom/.test(why))) want.blk.forEach((blk, s) => same(`${sc.name}, at the end`, `blk[${s}]`, blk, e.reader.blk[s]));
   log.memory(sc.name);
   return { e, log };
 }
