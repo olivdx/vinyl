@@ -3,6 +3,7 @@ import { Renderer } from './render.js';
 import { TAU } from './dsp.js';
 import { RECORDS, ALBUM } from './records.js';
 import { press } from './press.js';
+import { readChoice, saveChoice, fetchKernelBytes } from './engine-choice.js';
 import { PIVOT_X, PIVOT_Y, ALPHA_REST, R_DISC, R_LABEL, R_LEADIN, W33, alphaForRadius, stylusXY, grooveRadius, thetaForRadius } from './geometry.js';
 
 const $ = (id) => document.getElementById(id);
@@ -220,8 +221,9 @@ let audioInit = null;
 function initAudio() {
   return audioInit ||= (async () => {
     ctx = new AudioContext({ latencyHint: 'interactive' });
-    await ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url));
-    node = new AudioWorkletNode(ctx, 'turntable', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    // engine.wasm arrives within 3 s or not at all (null): the worklet then plays with the JS engine
+    const [wasm] = await Promise.all([fetchKernelBytes(new URL('./engine.wasm', import.meta.url)), ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url))]);
+    node = new AudioWorkletNode(ctx, 'turntable', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, backend: readChoice(() => localStorage) } });
     node.port.onmessage = ({ data: m }) => {
       if (m.t === 'tel') { S.tel = m; S.tRecv = performance.now(); if (m.view) S.view = m.view; S.cue = m.cueUp; if (m.cueUp) S.runoutSince = 0; }
       else if (m.t === 'ready') {
@@ -340,6 +342,10 @@ function gfxPass(discOff) {
 }
 $('b-start').addEventListener('click', () => { if (!S.swap) setMotor(!S.motor); });
 $('b-cue').addEventListener('click', () => { if (!S.swap) send({ t: 'cue', up: !S.cue }); });
+$('b-engine').addEventListener('click', () => {     // the button itself changes when the telemetry says so (drawNumbers)
+  const backend = S.tel?.backend === 'wasm' ? 'js' : 'wasm';
+  saveChoice(() => localStorage, backend); send({ t: 'engine', backend });
+});
 $('b-bump').addEventListener('click', () => send({ t: 'bump', s: 1 }));
 $('b-press').addEventListener('click', pressAgain);
 for (const b of document.querySelectorAll('[data-rpm]')) {
@@ -600,6 +606,9 @@ function drawNumbers(t) {
   $('s-nl').textContent = (t.nIn * 1000).toFixed(1) + ' mN'; $('s-nr').textContent = (t.nOut * 1000).toFixed(1) + ' mN';
   $('s-loss').textContent = (t.loss * 100).toFixed(0) + ' %';
   $('s-xi').textContent = (t.xi * 1e6).toFixed(0) + '/' + (t.ze * 1e6).toFixed(0) + ' µm'; $('s-load').textContent = t.load != null ? (t.load * 100).toFixed(0) + ' %' : '-';
+  const b = $('b-engine');
+  b.textContent = t.backend === 'wasm' ? 'WASM' : 'JS'; b.disabled = !t.wasmOk;
+  b.title = t.wasmOk ? 'Switch between the WebAssembly and the JavaScript engine' : 'The WebAssembly engine is not available';
   $('s-z').textContent = t.hc > 1e-4 ? (t.hc * 1000).toFixed(1) + ' mm' : (t.hc * 1e6).toFixed(1) + ' µm';   // above the local surface
 }
 function drawStats() {
