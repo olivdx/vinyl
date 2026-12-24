@@ -23,14 +23,10 @@ export function createKernel(bytes, { math = Math, abi = ABI } = {}) {
   let rec = null, views = null;
 
   // Copy samples [start, start + count) of one wall (0 inner, 1 outer) into wall0 / wall1, 0 outside the record.
-  // Called by Rust on the audio thread.
+  // Called by Rust on the audio thread: a plain loop, because subarray() would allocate.
   function loadWall(wall, start, count) {
-    const to = wall ? views.wall1 : views.wall0;
-    const a = Math.max(0, start), b = rec ? Math.min(rec.n, start + count) : 0;
-    if (a >= b) { to.fill(0, 0, count); return; }
-    to.fill(0, 0, a - start);
-    to.set((wall ? rec.wallOut : rec.wallIn).subarray(a, b), a - start);
-    to.fill(0, b - start, count);
+    const to = wall ? views.wall1 : views.wall0, n = rec ? rec.n : 0, src = rec && (wall ? rec.wallOut : rec.wallIn);
+    for (let i = 0, k = start; i < count; i++, k++) to[i] = k >= 0 && k < n ? src[k] : 0;
   }
 
   const { sin, cos, atan2, hypot, exp } = math;

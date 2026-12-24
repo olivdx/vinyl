@@ -21,6 +21,12 @@ const k = createKernel(bytes), v = k.views, mem = k.exports.memory, size = mem.b
 
 // layout
 check('abi', Number.isInteger(ABI) && k.exports.abi() === ABI);
+// two arrays of the same size swapped in one of the lists would pass every other check
+const rust = readFileSync(new URL('../wasm/src/lib.rs', import.meta.url), 'utf8').match(/^layout! \{([^}]*)\}/m)[1];
+const rows = [...rust.matchAll(/(\w+): [fi]\d+,/g)].map((m) => m[1].replace('_', '').toLowerCase());
+const table = new Uint32Array(mem.buffer, k.exports.layout(), rows.length * 2);
+check('rows in lib.rs', rows.length === Object.keys(LAYOUT).length);
+rows.forEach((row, i) => check(`row ${i} is ${row} in lib.rs`, Object.keys(v).find((name) => v[name].byteOffset === table[2 * i])?.toLowerCase() === row));
 check('view names', Object.keys(v).sort().join() === Object.keys(LAYOUT).sort().join());
 for (const [name, [Type, len]] of Object.entries(LAYOUT)) {
   check(`${name}: type`, v[name] instanceof Type);
@@ -48,14 +54,15 @@ refused('no abi export', /ABI/, Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, 1,
 const n = 5000, MAX = 131073;
 const rec = {
   n, rTab: Float64Array.from({ length: MAX }, (_, i) => 0.146 - i * 1e-7),
-  wallIn: Float32Array.from({ length: n }, (_, i) => i + 1), wallOut: Float32Array.from({ length: n }, (_, i) => -i - 1),
+  // longer than n: what lies past the end of the record must not be read
+  wallIn: Float32Array.from({ length: n + 9000 }, (_, i) => i + 1), wallOut: Float32Array.from({ length: n + 9000 }, (_, i) => -i - 1),
 };
 const wallIs = (name, start, count) => {
   for (const wall of [0, 1]) {
     const to = wall ? v.wall1 : v.wall0, other = wall ? v.wall0 : v.wall1, src = wall ? rec.wallOut : rec.wallIn;
     to.fill(NaN); other.fill(7);
     k.loadWall(wall, start, count);
-    const want = Array.from({ length: count }, (_, i) => src[start + i] ?? 0);
+    const want = Array.from({ length: count }, (_, i) => (start + i >= 0 && start + i < n ? src[start + i] : 0));
     check(`${name}, wall ${wall}`, same(to.subarray(0, count), want));
     check(`${name}, wall ${wall}: wrote past count`, to.subarray(count).every(Number.isNaN));
     check(`${name}, wall ${wall}: touched the other wall`, other.every((x) => x === 7));

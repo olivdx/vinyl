@@ -51,3 +51,5 @@ next-env.d.ts
 
 # rust build output (the Docker build keeps its own in a volume)
 /wasm/target
+# left behind if a build is killed
+/public/vinyl/src/.engine-*.wasm
