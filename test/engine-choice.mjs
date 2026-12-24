@@ -41,7 +41,9 @@ assert.deepEqual(new Uint8Array(got), bytes);
 assert.equal(timers(), 0, 'timer left after success');
 assert.deepEqual(new Uint8Array(await fetchKernelBytes('data:application/wasm;base64,AGFzbQ==')), bytes.slice(0, 4), 'default fetch');
 
-assert.equal(await get(async () => new Response('no', { status: 404 }), 60000), null, '404');
+let refused;
+assert.equal(await get(async (u, o) => { refused = o.signal; return new Response('no', { status: 404 }); }, 60000), null, '404');
+assert.equal(refused.aborted, true, '404: the body is left open');
 assert.equal(await get(() => Promise.reject(new TypeError('network')), 60000), null, 'rejected fetch');
 assert.equal(await get(boom, 60000), null, 'synchronous throw');
 assert.equal(await get(async () => ({ ok: true, arrayBuffer: () => Promise.reject(new Error('cut')) }), 60000), null, 'body rejects');

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node test/basic.mjs && node test/response.mjs && node test/noise.mjs && node test/scenario.mjs && node test/press-worker.mjs && node test/golden.mjs && node test/wasm-loader.mjs && node test/wasm-kernel.mjs && node test/wasm-groove.mjs && node test/wasm-groove-engine.mjs && node test/wasm-physics.mjs && node test/wasm-parity.mjs",
+    "test": "node test/basic.mjs && node test/response.mjs && node test/noise.mjs && node test/scenario.mjs && node test/press-worker.mjs && node test/golden.mjs && node test/wasm-loader.mjs && node test/wasm-kernel.mjs && node test/wasm-groove.mjs && node test/wasm-groove-engine.mjs && node test/wasm-physics.mjs && node test/wasm-parity.mjs && node test/engine-choice.mjs && node test/wasm-worklet.mjs",
     "bench": "node test/bench.mjs",
     "wasm": "node scripts/wasm-build.mjs",
     "wasm:check": "node scripts/wasm-build.mjs --check",

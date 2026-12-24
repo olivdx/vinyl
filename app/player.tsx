@@ -48,6 +48,7 @@ export function Player() {
           <div><span>left wall</span><b id="s-nl">-</b></div><div><span>right wall</span><b id="s-nr">-</b></div>
           <div><span>mistracking</span><b id="s-loss">-</b></div><div><span>stylus height</span><b id="s-z">-</b></div>
           <div><span>cantilever</span><b id="s-xi">-</b></div><div><span>DSP load</span><b id="s-load">-</b></div>
+          <div><span>engine</span><b><button className="link" id="b-engine" disabled>JS</button></b></div>
         </div>
       </section>
 

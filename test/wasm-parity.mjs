@@ -137,6 +137,19 @@ for (const [name, bad] of [['long table', { ...rec, rTab }], ['4 warp terms', { 
   }
   log.memory('block sizes');
 }
+// an onFallback that throws does not get out of process()
+{
+  const a = new Engine(48000), { e: b } = wasmEngine(48000), L = new Float32Array(128), R = new Float32Array(128);
+  let calls = 0;
+  b.onFallback = () => { calls++; throw new Error('from onFallback'); };
+  for (const e of [a, b]) { e.setRecord({ ...rec, rTab }); track.start(e); }
+  for (let i = 0; i < 3; i++) {
+    a.process(L, R, 128); const want = state(a, L, R);
+    try { b.process(L, R, 128); } catch (err) { fail(`onFallback: ${err.message}`); }
+    compare(`onFallback throws, block ${i}`, want, state(b, L, R));
+  }
+  if (calls !== 1) fail(`onFallback: called ${calls} times`);
+}
 // without a kernel there is nothing to switch to
 {
   const e = new Engine(48000);

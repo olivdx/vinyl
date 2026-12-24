@@ -130,7 +130,7 @@ export class Engine {
       catch (e) { why = `engine.wasm failed: ${e?.message ?? e}`; this.dropKernel(); }
     }
     this.backend = 'js'; process(this, outL, outR, n);
-    if (why !== this.told) { this.told = why; this.onFallback?.(why); }
+    if (why !== this.told) { this.told = why; try { this.onFallback?.(why); } catch {} }   // on the audio thread an exception would end the sound for good
   }
   // The kernel died in the middle of a block: back to the start of that block, and JS from now on. The arrays stay in its memory.
   dropKernel() {
