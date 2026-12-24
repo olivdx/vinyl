@@ -8,6 +8,11 @@ publish = false
 name = "engine"
 crate-type = ["cdylib"]
 
+# Faster but not bit-identical to the JS engine, so never in the shipped engine.wasm: see test/wasm-experiments.mjs.
+[features]
+fast-simd = []                          # groove blocks in f32 instead of f64
+fast-math = []                          # sin, cos, atan2 and hypot computed here instead of by JS
+
 [profile.release]
 opt-level = 3
 lto = true
