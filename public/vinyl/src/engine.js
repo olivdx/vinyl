@@ -1,6 +1,6 @@
 // Turntable physics engine: state, parameters and commands. The integration loop is in engine-core.js.
 // Runs inside an AudioWorklet (and in node for tests). SI units.
-import { TAU, makePolyphase, makeLowpass, bilinear, riaaPlayback, rng } from './dsp.js';
+import { TAU, makePolyphase, makeLowpass, bilinear, riaaPlayback, rng, share } from './dsp.js';
 import { W33, ALPHA_REST, ALPHA_MIN, grooveRadius } from './geometry.js';
 import { GrooveReader } from './groove.js';
 import { process, DT, PH, WLEN } from './engine-core.js';
@@ -18,18 +18,21 @@ export const STYLI = {
 const NT_PER = 32;
 
 export class Engine {
-  constructor(fs) {
-    this.s = new Float64Array(32);                          // hot state (see FIELDS below)
+  // `kernel` (wasm-kernel.js), if given, holds the arrays in its memory, for this engine alone.
+  constructor(fs, kernel = null) {
+    this.kernel = kernel; this.backend = 'js';
+    const mem = kernel?.views;
+    this.s = share(mem?.s, new Float64Array(32));           // hot state (see FIELDS below)
     this.fs = fs;
     this.OS = Math.max(2, Math.min(8, Math.ceil(340000 / fs)));
     this.fsF = fs * this.OS;
-    this.reader = new GrooveReader();
+    this.reader = new GrooveReader(mem);
     this.rec = null;
-    this.C = makePolyphase(DT, PH, 1, 7.5);                 // wall interpolation bank
+    this.C = share(mem?.C, makePolyphase(DT, PH, 1, 7.5)); // wall interpolation bank
     this.NT = NT_PER * this.OS;
-    this.H = makeLowpass(this.NT, 0.96 / this.OS, 7);       // decimation filter
-    this.ringL = new Float32Array(2 * this.NT); this.ringR = new Float32Array(2 * this.NT); this.rp = 0;
-    this.wIn = new Float32Array(WLEN); this.wOut = new Float32Array(WLEN); this.wj0 = -1e9;
+    this.H = share(mem?.H, makeLowpass(this.NT, 0.96 / this.OS, 7));   // decimation filter
+    this.ringL = share(mem?.ringL, new Float32Array(2 * this.NT)); this.ringR = share(mem?.ringR, new Float32Array(2 * this.NT)); this.rp = 0;
+    this.wIn = share(mem?.wIn, new Float32Array(WLEN)); this.wOut = share(mem?.wOut, new Float32Array(WLEN)); this.wj0 = -1e9;
     this.rand = rng(12345);
     this.p = {
       vtf: 1.8e-3 * G, antiskate: 0, mEff: 0.0185,
@@ -44,7 +47,7 @@ export class Engine {
     this.setStylus('elliptical');
     this.riaaF = riaaPlayback(this.fsF);
     this.riaaS = riaaPlayback(fs);
-    this.fz = new Float64Array(12);                         // biquad states
+    this.fz = share(mem?.fz, new Float64Array(12));         // biquad states
     // platter
     this.thp = 0; this.wp = 0; this.motor = false; this.brake = false; this.wSet = W33; this.t = 0; this.drift = 0;
     this.hpOn = false; this.hpT = 0; this.dragTq = 0;
@@ -54,7 +57,7 @@ export class Engine {
     // stylus tip (relative to the cartridge body) + suspension memory
     this.xi = 0; this.xid = 0; this.ze = 0; this.zed = 0; this.mwx = 0; this.mwz = 0;
     this.gn = 0; this.xgP = 0; this.hcP = 1; this.dpIn = -1; this.dpOut = -1;
-    this.zs = 0; this.ru = new Float64Array(12); this.kick = 0;
+    this.zs = 0; this.ru = share(mem?.ru, new Float64Array(12)); this.kick = 0;
     this.tel = { nIn: 0, nOut: 0, loss: 0, cnt: 0, peak: 0, theta: 0, r: 0, err: 0, vg: 0, hc: 1, xg: 0 };
   }
 
@@ -77,6 +80,7 @@ export class Engine {
   }
   setRecord(rec) {
     this.rec = rec; this.reader.setRecord(rec); this.wj0 = -1e9; this.gn = 0;
+    this.kernel?.setRecord(rec);   // the JS code plays the record even if it is too long for the kernel
   }
   set(o) {
     if (o.stylus) this.setStylus(o.stylus);

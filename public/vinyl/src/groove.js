@@ -4,7 +4,7 @@
 // tracing distortion, pinch effect and inner-groove treble loss (same wavelengths get shorter near
 // the label because the vinyl moves slower there). D is evaluated lazily, per block, on a grid twice
 // as fine as the cut, from an 8x band-limited reconstruction of the wall.
-import { TAU, makePolyphase } from './dsp.js';
+import { TAU, makePolyphase, share } from './dsp.js';
 import { grooveRadius } from './geometry.js';
 
 const UP = 8, UT = 32, BS = 1024, SLOTS = 32, DB = 2 * BS;
@@ -40,14 +40,14 @@ function roll(fine, c, cap, M) {
 }
 
 export class GrooveReader {
-  constructor() {
-    this.up = makePolyphase(UT, UP, 1, 9);
+  constructor(mem) {   // mem: a kernel's views, to keep the arrays in (optional)
+    this.up = share(mem?.up, makePolyphase(UT, UP, 1, 9));
     this.rec = null;
     this.rScan = 18e-6;
-    this.tag = new Int32Array(SLOTS).fill(-1);
-    this.blk = Array.from({ length: SLOTS }, () => new Float32Array(2 * DB));
-    this.fine = new Float32Array((BS + 80) * UP);
-    this.cap = new Float32Array(601);
+    this.tag = share(mem?.tag, new Int32Array(SLOTS).fill(-1));
+    this.blk = Array.from({ length: SLOTS }, (_, s) => share(mem?.blk.subarray(s * 2 * DB), new Float32Array(2 * DB)));
+    this.fine = share(mem?.fine, new Float32Array((BS + 80) * UP));   // enough for the widest tip (M = 300)
+    this.cap = share(mem?.cap, new Float32Array(601));
     this.computed = 0;
   }
   setRecord(rec) { this.rec = rec; this.tag.fill(-1); }
@@ -75,7 +75,6 @@ export class GrooveReader {
     const cap = this.cap;
     for (let k = -M; k <= M; k++) cap[k + M] = Math.sqrt(Math.max(0, rs * rs - k * h * k * h)) - rs;
     const m = Math.ceil(M / UP) + 2, ia = i0 - m, cnt = BS + 2 * m;
-    if (this.fine.length < cnt * UP) this.fine = new Float32Array(cnt * UP);
     const fine = this.fine;
     for (let wall = 0; wall < 2; wall++) {
       const src = wall ? rec.wallOut : rec.wallIn;
