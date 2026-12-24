@@ -48,3 +48,8 @@ next-env.d.ts
 
 # album sides are served from R2 (npm run r2); their record.json / record.vis stay so the lathe knows they are cut
 /public/vinyl/assets/*/*/record.flac
+
+# rust build output (the Docker build keeps its own in a volume)
+/wasm/target
+# left behind if a build is killed
+/public/vinyl/src/.engine-*.wasm

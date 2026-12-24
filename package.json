@@ -9,6 +9,8 @@
     "lint": "eslint",
     "test": "node test/basic.mjs && node test/response.mjs && node test/noise.mjs && node test/scenario.mjs && node test/press-worker.mjs",
     "bench": "node test/bench.mjs",
+    "wasm": "node scripts/wasm-build.mjs",
+    "wasm:check": "node scripts/wasm-build.mjs --check",
     "lathe": "node lathe.mjs all",
     "albums": "node lathe.mjs albums && node --env-file-if-exists=.env scripts/r2-upload.mjs --if-configured",
     "r2": "node --env-file-if-exists=.env scripts/r2-upload.mjs"
