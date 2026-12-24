@@ -1,6 +1,7 @@
 // The committed engine.wasm loads, has the memory layout the engine expects, and bad input is refused with a reason.
 import { readFileSync } from 'node:fs';
 import { ABI, CTL, createKernel } from '../public/vinyl/src/wasm-kernel.js';
+import { ARM_BETA, ARM_LE, PIVOT_X, PIVOT_Y, ALPHA_REST, ALPHA_MIN, R_DISC, R_LOCK } from '../public/vinyl/src/geometry.js';
 
 let failed = 0;
 const check = (name, ok) => { if (!ok) { failed++; console.error('wasm-loader: FAILED', name); } };
@@ -31,7 +32,16 @@ rows.forEach((row, i) => check(`row ${i} is ${row} in lib.rs`, Object.keys(v).fi
 const camel = (name) => name.toLowerCase().replace(/_(.)/g, (_, c) => c.toUpperCase());
 const slots = [...rust.match(/^pub mod ctl \{([^}]*)\}/m)[1].matchAll(/const (\w+): usize = (\d+);/g)].map((m) => [camel(m[1]), +m[2]]);
 check(`ctl slots ${slots.join(' ')} in lib.rs`, slots.length > 0 && same(slots.flat(), Object.entries(CTL).flat()));
-check('ctl slot used twice or out of range', new Set(Object.values(CTL)).size === slots.length && slots.every(([, i]) => i < LAYOUT.ctl[1]));
+const WIDE = { lcr: 5, riaaF: 5, riaaS: 5, ecc: 2, warp: 9, blownWhy: 7 };   // the names that stand for several slots
+let free = 0;
+for (const [name, i] of slots) { check(`ctl slot ${name} is ${i}, expected ${free}`, i === free); free += WIDE[name] ?? 1; }
+check('ctl slot out of range', free <= LAYOUT.ctl[1]);
+// geometry that Rust must not work out for itself
+const { cos, sin } = Math;
+for (const [name, x] of Object.entries({ cb: cos(ARM_BETA), sb: sin(ARM_BETA), px: PIVOT_X, py: PIVOT_Y, alphaRest: ALPHA_REST, alphaMin: ALPHA_MIN })) check(`ctl ${name}`, Object.is(v.ctl[CTL[name]], x));
+// and constants that it repeats
+const rs = readFileSync(new URL('../wasm/src/physics.rs', import.meta.url), 'utf8');
+for (const [name, x] of Object.entries({ LE: ARM_LE, R_DISC, R_LOCK })) check(`${name} in physics.rs`, +rs.match(new RegExp(`^const ${name}: f64 = ([\\d.]+);`, 'm'))?.[1] === x);
 check('view names', Object.keys(v).sort().join() === Object.keys(LAYOUT).sort().join());
 for (const [name, [Type, len]] of Object.entries(LAYOUT)) {
   check(`${name}: type`, v[name] instanceof Type);
