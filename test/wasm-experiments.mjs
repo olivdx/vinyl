@@ -24,7 +24,6 @@ const [RUNS, RECORD, WARM, SETTLE, TIMED, SETTLE_JS, AUDIO, WALLS] = smoke ? [1,
 
 const gen = (t) => [0.25 * Math.sin(TAU * 1000 * t) + 0.1 * Math.sin(TAU * 7000 * t), 0.2 * Math.sin(TAU * 440 * t) + 0.1 * Math.sin(TAU * 5000 * t)];
 const rec = makeRecord(gen, RECORD, FS, DEFAULT_CONDITION);
-const wide = makeRecord(gen, RECORD, FS, DEFAULT_CONDITION, { maxExtra: Infinity });   // the signal goes on to the innermost groove
 const styli = Object.keys(STYLI), scenarios = SCENARIOS.filter((sc) => /^(scratch|bump-.*|run-out)$/.test(sc.name));
 
 function wasmEngine(bytes, fs) {
@@ -74,7 +73,6 @@ function finish(sc, make) {
 }
 
 const median = (a) => a.sort((x, y) => x - y)[a.length >> 1];
-const maxDiff = (a, b) => a.reduce((m, x, i) => Math.max(m, Math.abs(x - b[i])), 0);   // NaN if any is
 
 // --- timings first, on one engine per binary, so that nothing else has shaped the code yet ---
 const times = variants.map(() => Object.fromEntries(styli.map((s) => [s, []])));
@@ -88,25 +86,31 @@ const times = variants.map(() => Object.fromEntries(styli.map((s) => [s, []])));
 }
 
 // --- accuracy against JS ---
-const at = Array.from({ length: WALLS }, (_, i) => Math.floor((i + 0.5) * wide.n / BS / WALLS));
+const sample = Array.from({ length: WALLS }, (_, i) => Math.floor((i + 0.5) * rec.n / BS / WALLS));   // the blocks the wall limit is for
+const disc = smoke ? sample : Array.from({ length: Math.ceil(rec.n / BS) }, (_, b) => b);               // a few values far off are easily missed by those
 const js = Object.fromEntries(styli.map((s) => {
   const reader = new GrooveReader();
-  reader.setRecord(wide); reader.setScan(STYLI[s].scan);
-  return [s, { audio: listen(new Engine(FS), s), walls: at.map((b) => { const out = new Float32Array(SLOT); reader.compute(b, out); return out; }) }];
+  reader.setRecord(rec); reader.setScan(STYLI[s].scan);
+  return [s, { audio: listen(new Engine(FS), s), walls: disc.map((b) => { const out = new Float32Array(SLOT); reader.compute(b, out); return out; }) }];
 }));
 const ends = scenarios.map((sc) => finish(sc, (fs) => new Engine(fs)));
 for (const [j, v] of variants.entries()) {
   v.rows = styli.map((s) => {
     const change = (k) => 100 * (median(times[j][s].map((t, i) => t[k] / times[0][s][i][k])) - 1);
     const audio = listen(v.make(FS), s), want = js[s], e = v.make(FS);
-    e.setStylus(s); e.setRecord(wide);
-    const wall = Math.max(...at.map((b, i) => {
+    e.setStylus(s); e.setRecord(rec);
+    let wall = 0, wallDisc = 0, over = 0;
+    disc.forEach((b, i) => {
       e.kernel.exports.groove_compute(b);
-      return maxDiff(want.walls[i], e.kernel.views.blk.subarray((b & 31) * SLOT, ((b & 31) + 1) * SLOT));
-    }));
+      const to = want.walls[i], got = e.kernel.views.blk.subarray((b & 31) * SLOT, ((b & 31) + 1) * SLOT);
+      let max = 0;
+      for (let k = 0; k < SLOT; k++) { const d = Math.abs(to[k] - got[k]); max = Math.max(max, d); if (!(d <= LIMITS.wall)) over++; }   // NaN stays in max
+      wallDisc = Math.max(wallDisc, max);
+      if (sample.includes(b)) wall = Math.max(wall, max);
+    });
     return {
       mean: median(times[j][s].map((t) => t.mean)), dMean: change('mean'), p99: median(times[j][s].map((t) => t.p99)), dP99: change('p99'),
-      audio: rms(audio.map((x, i) => x - want.audio[i])) / rms(want.audio), wall,
+      audio: rms(audio.map((x, i) => x - want.audio[i])) / rms(want.audio), wall, wallDisc, over,
     };
   });
   v.ends = scenarios.map((sc, i) => { const o = finish(sc, v.make); return { blown: o.blown, rpm: o.rpm - ends[i].rpm, level: o.level - ends[i].level }; });
@@ -116,10 +120,12 @@ for (const [j, v] of variants.entries()) {
 const signed = (x, digits) => (x > 0 ? '+' : '') + x.toFixed(digits), nameW = Math.max(...variants.map((v) => v.name.length)) + 2;
 const print = (widths, cells) => console.log(cells.map((c, i) => (i < 2 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join(''));
 console.log(`wasm-experiments: ${cpus()[0].model.trim()}, Node ${process.version}; ${RUNS} runs of ${TIMED} s, ${BLOCK} samples per block`);
-const T = [nameW, 12, 9, 9, 9, 9, 12, 12];
-print(T, ['variant', 'stylus', 'mean ms', 'change', 'p99 ms', 'change', 'audio dB', 'wall m']);
+console.log(`wall: largest difference in ${WALLS} blocks spread over the disc; disc: in ${smoke ? 'the same' : 'all'} ${disc.length} blocks, and how many of their ${disc.length * SLOT} values are over ${LIMITS.wall} m`);
+const metres = (x) => (x === 0 ? 'exact' : x.toExponential(1));
+const T = [nameW, 12, 9, 9, 9, 9, 10, 10, 10, 8];
+print(T, ['variant', 'stylus', 'mean ms', 'change', 'p99 ms', 'change', 'audio dB', 'wall m', 'disc m', 'over']);
 for (const v of variants) v.rows.forEach((r, i) => print(T, [v.name, styli[i], r.mean.toFixed(4), `${signed(r.dMean, 1)}%`, r.p99.toFixed(4), `${signed(r.dP99, 1)}%`,
-  r.audio === 0 ? 'exact' : (20 * Math.log10(r.audio)).toFixed(1), r.wall === 0 ? 'exact' : r.wall.toExponential(1)]));
+  r.audio === 0 ? 'exact' : (20 * Math.log10(r.audio)).toFixed(1), metres(r.wall), metres(r.wallDisc), String(r.over)]));
 const S = [nameW, 12, 9, 12, 12];
 print(S, ['variant', 'scenario', 'blown', 'rpm diff', 'level dB']);
 for (const v of variants) v.ends.forEach((r, i) => print(S, [v.name, scenarios[i].name, String(r.blown), r.rpm.toExponential(1), r.level.toExponential(1)]));
@@ -132,7 +138,9 @@ for (const v of variants.slice(1)) {
     ...unless(v.rows.every((r) => r.wall <= LIMITS.wall), 'wall difference'),
     ...unless(v.ends.every((r) => r.blown === 0 && Math.abs(r.rpm) <= LIMITS.rpm && Math.abs(r.level) <= LIMITS.level), 'scenarios'),
   ];
-  console.log(`${v.name} (${v.size} bytes): ${over.length ? `does not qualify: ${over.join(', ')}` : 'qualifies'}`);
+  const beyond = v.rows.flatMap((r, i) => (r.over ? [`${styli[i]} ${r.over}`] : []));
+  console.log(`${v.name} (${v.size} bytes): ${over.length ? `does not qualify: ${over.join(', ')}` : `qualifies, by ${WALLS} blocks of wall`}; `
+    + `over the whole disc the walls ${beyond.length ? `DO NOT stay within the limit (values over: ${beyond.join(', ')})` : 'stay within the limit'}`);
 }
 if (smoke) {
   const [v] = variants, bad = [];
