@@ -26,7 +26,8 @@ export class Engine {
     this.fs = fs;
     this.OS = Math.max(2, Math.min(8, Math.ceil(340000 / fs)));
     this.fsF = fs * this.OS;
-    this.reader = new GrooveReader(mem);
+    this.reader = new GrooveReader(mem, kernel);
+    kernel?.setGroove(this.reader.up);
     this.rec = null;
     this.C = share(mem?.C, makePolyphase(DT, PH, 1, 7.5)); // wall interpolation bank
     this.NT = NT_PER * this.OS;
