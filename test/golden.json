@@ -1,0 +1,118 @@
+{
+ "node": "v26.14.0",
+ "scenarios": {
+  "track-conical-44100-clean": [
+   "e09ed9218358ae47075dc1bdb634576e942e20bb673adcb00cb139eb3676cfa5"
+  ],
+  "track-conical-44100-pressed": [
+   "4ac0add6cc97e74bdee0d722c4f3a276294c2adbad4afc57161c0adc87479930"
+  ],
+  "track-conical-48000-clean": [
+   "d12c1d69dfe5dbf45068de32e823048bbb8b8749678fa4f966ef9b75081045f1"
+  ],
+  "track-conical-48000-pressed": [
+   "219ad4b97fb23fa8ea01f59cd5d061709061fa1e6fdbe7469528eeb0d2346935"
+  ],
+  "track-conical-96000-clean": [
+   "740a2e20da562e8026e0920f1bd9a4c7b7ac5c2cf9c6bda2cf0f0a39541b524a",
+   "ece012afb5b8099e6652b5d055b9eefcafafc61c75f6bdabc2019b9d46861529"
+  ],
+  "track-conical-96000-pressed": [
+   "c0c4b7253c675f130cd03a27244a396154de4feb9808092dc112fc533d8f08d2",
+   "6f5255eadc41c405cab58b2575b3e4c9c8262a09a5ee1843acfd5fab860d5c25"
+  ],
+  "track-elliptical-44100-clean": [
+   "6d8f40e89e33e37e320576cb32bbb8edf88d2293ac0fae5949641674ceb18c7e"
+  ],
+  "track-elliptical-44100-pressed": [
+   "539981b139c37af5c3d56f3283f7defd31f8ff3b886c1f68ed1f99ade79cd9f9"
+  ],
+  "track-elliptical-48000-clean": [
+   "00b3fe9bbfd26c561b091e453df5407709bc9c4be01fc85994dc598b485cead2"
+  ],
+  "track-elliptical-48000-pressed": [
+   "79eb3cba3f8892541e0d0e5fc124ed0d0c4ab41df8763ff8be275b5821c9aaad"
+  ],
+  "track-elliptical-96000-clean": [
+   "d64977874591c0cbca8d1c7f1623c66e9aba49026aef9565db7ea8a9d3230376",
+   "327c50d17cb88d8b691fa3d547a0c85aa89a313f67ee67099ce3e429d4685705"
+  ],
+  "track-elliptical-96000-pressed": [
+   "80892132297efac27d14972c714adb218ebd6e6038d374ba576d1704efaec1a0",
+   "8545e8706338b69de677cfdd4252ffd17e9fa8ede1cb3043417e4ea9ad4c5b48"
+  ],
+  "track-microline-44100-clean": [
+   "c1e2aafb5fea3114b7ea322d8a94bba5c27e106086fc0fa30c05e4744e76ac77"
+  ],
+  "track-microline-44100-pressed": [
+   "052564035361cb7d584cf18787b877475577aa6677b189159ae3ca042be1e2aa"
+  ],
+  "track-microline-48000-clean": [
+   "7c064a03e6daa2bcf52e743df79f60e7da75141604dd6e4c2b9817a59e8d0c7e"
+  ],
+  "track-microline-48000-pressed": [
+   "8f04e824d361d7b2d899dc220a15932a81ffb6532d237d17daceb1db8a9f3df4"
+  ],
+  "track-microline-96000-clean": [
+   "4f2de8b8f3c3d8345c477c9ef59d2564330ea349b8b3c25da5d90bef5152f0db",
+   "fc21dba7230fa0ea16b394d94ee803acf1ba60788ea0115e49850cf4e4cb31ea"
+  ],
+  "track-microline-96000-pressed": [
+   "3bce383b6dc66f2bb92bf069ad6a39891499711182d15dcfaee077c86295a136",
+   "3c6047993eed61398236334f54e24a9db2d3920ac301c0eeca733fb7c1cc47f8"
+  ],
+  "needle-drop": [
+   "26ff4c39bbc4581d4811124671c20eeb8f8830236d37f1c9638b652ff6253039"
+  ],
+  "scratch": [
+   "5a61c96f63127e4355b9d518324834295c2c7e54fea2a171dfd9ee3d9627b2a4",
+   "7419a92c24d79b712d26c3bf533fa1354cd531f68117219932e303aaaf640ab9"
+  ],
+  "bump-light": [
+   "a0ad95676009baa29814dd96480e2db0742e700fc769cde2f0b92c0b3be2dd7c"
+  ],
+  "bump-hard": [
+   "953910204fb062ca8ea65280043ca8d89973afbb2eb7b2af148ecaff84749ccc",
+   "ca153982844208519af3c53bc56e01dac15c1c293f9cdcfd904bec04c8427d7f"
+  ],
+  "low-vtf": [
+   "ffd1c63df14a66c4afe5fba4c233275f44c22b59c1f2df58132c27fdbc74031a",
+   "029062a06590cd4c2e83562bcd43d3b956e02ec55d2be729b66f98fa7d8d97c5"
+  ],
+  "cue-to": [
+   "25af20c11ae4e1963923fb1c1d5f46f23e28f5731e8492312c2a75e65d5fa803",
+   "3dc85c26f49dd681886bcbec7e23374bf95d0b72efe035d068c90f2e2f0a7b11"
+  ],
+  "run-out": [
+   "475d104eb029957998c8cfd728c3f32edab4b8a19fb3e6e4e20a8e4df02dccaa",
+   "3ee1e0ee96cc7f5e73f7d2004e6f9f1f48198b03d57bfc7d5e3b88145f27bfde"
+  ],
+  "motor-off": [
+   "7e32dc79bef1c58606045133e689b3cd58a4fd1e3e5a50e949a4b1816431c64d"
+  ],
+  "brake": [
+   "4a5b36ec53dfb0abacdbccba69524977757ec8c363b676f71f408fb2b3230976"
+  ],
+  "no-record": [
+   "8c0aed1d5fae8fabbc5683c13b11362ca0f08de2b5065b065987c434b36555be"
+  ],
+  "record-change": [
+   "aa8d660a1cc60375462240fe2c1adf3c6c69b199227e7fe1566524a438990474",
+   "7cb7b3583e313b08fa834533f227c7f6b7ffdbd87a93d056c9b532d764bfeec5"
+  ],
+  "stylus-change": [
+   "12510a9eca5c19fdf981249613516fafbcd30f36cfb56254d28decdc7b1fa723",
+   "26391b4ddb77348edcd414538828d5579262487af5697978dd7a9d11f2615e78"
+  ],
+  "controls": [
+   "3a56a694db82bf8958ad5d0e1b831eebad1496ca74cc20708d6ba8e00fa27374",
+   "7e56e7af4374599e4d6c2c435dee29955327cdee1a1ce5ebf34073ecc95fe34b"
+  ],
+  "blowup-xi": [
+   "a8f6168cef94219533c9ce3b70ed5012217b3e4247f3790e32bed380f69241d8"
+  ],
+  "blowup-al": [
+   "9bdbb2d976bcc2c8f353b13e004c90ed557b2d681cc5a4648362c75255e5ad73"
+  ]
+ }
+}
