@@ -75,7 +75,15 @@ export function riaaPlayback(fs) {
 // One-pole coefficient for a lowpass with corner f: y += k * (x - y)
 export const onePole = (f, fs) => 1 - Math.exp(-TAU * f / fs);
 
-// Deterministic RNG (mulberry32) + gaussian.
+// `a` itself, or, given a view of WASM memory (at least as long), the same values in that memory.
+export function share(view, a) {
+  if (!view) return a;
+  const v = view.subarray(0, a.length);
+  v.set(a);
+  return v;
+}
+
+// Deterministic RNG (mulberry32) + gaussian. `state` can be saved and put back.
 export function rng(seed) {
   let a = seed >>> 0;
   const u = () => {
@@ -89,5 +97,6 @@ export function rng(seed) {
     const r = Math.sqrt(-2 * Math.log(1 - u()));
     return r * Math.cos(TAU * u());
   };
+  Object.defineProperty(u, 'state', { get: () => a, set: (v) => { a = v >>> 0; } });
   return u;
 }
