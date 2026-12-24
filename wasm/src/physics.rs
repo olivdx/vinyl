@@ -31,12 +31,18 @@ const TINY: f64 = 1e-22;
 
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
+    #[cfg(not(feature = "fast-math"))]
     safe fn sin(x: f64) -> f64;
+    #[cfg(not(feature = "fast-math"))]
     safe fn cos(x: f64) -> f64;
+    #[cfg(not(feature = "fast-math"))]
     safe fn atan2(y: f64, x: f64) -> f64;
+    #[cfg(not(feature = "fast-math"))]
     safe fn hypot(x: f64, y: f64) -> f64;
     safe fn exp(x: f64) -> f64;
 }
+#[cfg(feature = "fast-math")]
+use fast_math::{atan2, cos, hypot, sin};
 
 // Math.min and Math.max: NaN if either is, and -0 below +0. That is what the wasm instructions do, unlike f64::min / max.
 #[inline(always)]
@@ -341,4 +347,14 @@ pub extern "C" fn process(n: u32) {
     let flag = |b| if b { 1.0 } else { 0.0 };
     for (slot, v) in [(CUE_UP, flag(cue_up)), (H_ON, flag(e_h_on)), (H_AL, e_h_al), (AUTO, auto), (KICK, kick), (RAND, rng as f64), (BLEW, flag(blew)),
         (TEL_N_IN, t_in), (TEL_N_OUT, t_out), (TEL_LOSS, loss), (TEL_CNT, cnt), (TEL_PEAK, peak)] { set_ctl(slot, v); }
+}
+
+/// The same functions without the calls into JS. They may differ from those in the last bits.
+#[cfg(feature = "fast-math")]
+mod fast_math {
+    pub fn sin(x: f64) -> f64 { x.sin() }
+    pub fn cos(x: f64) -> f64 { x.cos() }
+    pub fn atan2(y: f64, x: f64) -> f64 { y.atan2(x) }
+    /// Of metres on the disc, which are nowhere near overflowing.
+    pub fn hypot(x: f64, y: f64) -> f64 { (x * x + y * y).sqrt() }
 }

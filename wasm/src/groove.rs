@@ -1,8 +1,12 @@
 //! Groove blocks: `GrooveReader.compute` of public/vinyl/src/groove.js, bit for bit.
 //! JS sums in f64 and rounds only when it stores into a Float32Array. So the sums here run in f64 and in the same
 //! order, with SIMD across the 8 phases (never across the taps), and round only when stored.
-use crate::{BLK, CAP, FINE, R_TAB, TAG, UP_T, W_IN, W_OUT, WALL0, WALL1, ctl, set_ctl};
-use core::{arch::wasm32::*, f64::consts::TAU};
+#[cfg(not(feature = "fast-simd"))]
+use {crate::UP_T, core::arch::wasm32::*};
+use crate::{BLK, CAP, FINE, R_TAB, TAG, W_IN, W_OUT, WALL0, WALL1, ctl, set_ctl};
+use core::f64::consts::TAU;
+#[cfg(feature = "fast-simd")]
+use fast_simd::{roll, upsample};
 
 const UP: usize = 8;                    // fine samples per cut sample
 const UT: usize = 32;                   // taps per phase
@@ -103,6 +107,7 @@ pub extern "C" fn groove_compute(b: i32) {
 
 /// Band-limited 8x reconstruction: the 8 phases from the 32 samples at `src`.
 /// SAFETY: 32 values readable at `src`, 8 writable at `fine`.
+#[cfg(not(feature = "fast-simd"))]
 #[inline(always)]
 unsafe fn upsample(src: *const f32, fine: *mut f32) {
     unsafe {
@@ -121,6 +126,7 @@ unsafe fn upsample(src: *const f32, fine: *mut f32) {
 
 /// Highest point of (wall + tip circle) over the 2 * tip + 1 values at `fine`, refined sub-sample.
 /// SAFETY: 2 * tip + 1 values readable at `fine` and at CAP.
+#[cfg(not(feature = "fast-simd"))]
 #[inline(always)]
 unsafe fn roll(fine: *const f32, tip: usize) -> f64 {
     unsafe {
@@ -161,5 +167,78 @@ unsafe fn roll(fine: *const f32, tip: usize) -> f64 {
             if den < 0.0 { best -= 0.125 * (y2 - y0) * (y2 - y0) / den; }
         }
         best
+    }
+}
+
+/// The two above in f32, four values at a time: the sums of `upsample` and the search of `roll` are rounded to f32.
+/// Mostly a few 1e-12 m off. But where two places are nearly as high, rounding can pick the other one, and refining that
+/// one can end 1e-9 m or more away.
+#[cfg(feature = "fast-simd")]
+mod fast_simd {
+    use super::{UP, UT};
+    use crate::{CAP, UP as COEF};
+    use core::{arch::wasm32::*, array::from_fn};
+
+    /// SIMD across the taps, which COEF has side by side for each phase.
+    /// SAFETY: 32 values readable at `src`, 8 writable at `fine`.
+    #[inline(always)]
+    pub unsafe fn upsample(src: *const f32, fine: *mut f32) {
+        unsafe {
+            let x: [v128; UT / 4] = from_fn(|i| v128_load(src.add(4 * i).cast()));
+            for half in 0..2 {
+                let [a, b, c, d]: [v128; 4] = from_fn(|p| {
+                    let c = COEF.ptr().add((half * UP / 2 + p) * UT).cast::<v128>();
+                    let mut a = f32x4_mul(v128_load(c), x[0]);
+                    for i in 1..UT / 4 { a = f32x4_add(a, f32x4_mul(v128_load(c.add(i)), x[i])); }
+                    a
+                });
+                // add up the four lanes of each, side by side
+                let ab = f32x4_add(i32x4_shuffle::<0, 4, 1, 5>(a, b), i32x4_shuffle::<2, 6, 3, 7>(a, b));
+                let cd = f32x4_add(i32x4_shuffle::<0, 4, 1, 5>(c, d), i32x4_shuffle::<2, 6, 3, 7>(c, d));
+                let sum = f32x4_add(i64x2_shuffle::<0, 2>(ab, cd), i64x2_shuffle::<1, 3>(ab, cd));
+                v128_store(fine.add(half * UP / 2).cast(), sum);
+            }
+        }
+    }
+
+    /// Only the search is in f32: the height at the place it finds costs no more in f64, nor does refining it.
+    /// SAFETY: 2 * tip + 1 values readable at `fine` and at CAP.
+    #[inline(always)]
+    pub unsafe fn roll(fine: *const f32, tip: usize) -> f64 {
+        unsafe {
+            let cap = CAP.ptr().cast_const();
+            let len = 2 * tip + 1;
+            let one = |i: usize| *fine.add(i) as f64 + *cap.add(i) as f64;
+            let four = |i: usize| f32x4_add(v128_load(fine.add(i).cast()), v128_load(cap.add(i).cast()));
+            let mut at = 0;
+            if len < 4 {
+                for i in 1..len { if one(i) > one(at) { at = i; } }
+            } else {
+                let last = len - 4;                     // the last four overlap the ones before, as len is odd
+                let mut top = [four(last); 4];
+                let mut i = 0;
+                while i + 16 <= len {
+                    for (j, t) in top.iter_mut().enumerate() { *t = f32x4_pmax(*t, four(i + 4 * j)); }
+                    i += 16;
+                }
+                while i < last { top[0] = f32x4_pmax(top[0], four(i)); i += 4; }
+                let top = f32x4_pmax(f32x4_pmax(top[0], top[1]), f32x4_pmax(top[2], top[3]));
+                let top = f32x4_pmax(top, i32x4_shuffle::<2, 3, 0, 1>(top, top));
+                let top = f32x4_pmax(top, i32x4_shuffle::<1, 0, 3, 2>(top, top));
+                loop {
+                    let hit = i32x4_bitmask(f32x4_eq(four(at), top));
+                    if hit != 0 { at += hit.trailing_zeros() as usize; break; }
+                    if at == last { break; }            // only with NaN
+                    at = (at + 4).min(last);
+                }
+            }
+            let mut best = one(at);
+            if at > 0 && at < len - 1 {
+                let (y0, y2) = (one(at - 1), one(at + 1));
+                let den = y0 - 2.0 * best + y2;
+                if den < 0.0 { best -= 0.125 * (y2 - y0) * (y2 - y0) / den; }
+            }
+            best
+        }
     }
 }
