@@ -607,7 +607,7 @@ function drawNumbers(t) {
   $('s-loss').textContent = (t.loss * 100).toFixed(0) + ' %';
   $('s-xi').textContent = (t.xi * 1e6).toFixed(0) + '/' + (t.ze * 1e6).toFixed(0) + ' µm'; $('s-load').textContent = t.load != null ? (t.load * 100).toFixed(0) + ' %' : '-';
   const b = $('b-engine');
-  b.textContent = t.backend === 'wasm' ? 'WASM' : 'JS'; b.disabled = !t.wasmOk;
+  b.textContent = t.backend === 'wasm' ? 'WASM' : 'JS'; b.disabled = !t.wasmOk; b.setAttribute('aria-label', 'Engine: ' + b.textContent);
   b.title = t.wasmOk ? 'Switch between the WebAssembly and the JavaScript engine' : 'The WebAssembly engine is not available';
   $('s-z').textContent = t.hc > 1e-4 ? (t.hc * 1000).toFixed(1) + ' mm' : (t.hc * 1e6).toFixed(1) + ' µm';   // above the local surface
 }

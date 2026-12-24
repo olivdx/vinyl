@@ -23,11 +23,16 @@ function add(hash, values) {
 // One run: the hash of each segment, and a per-block trace for the checks below.
 function run(sc) {
   const hashes = [], trace = [];
-  let hash = createHash('sha256'), e;
-  runScenario(sc, (fs) => new Engine(fs), (i, eng, L, R) => {
+  let hash = createHash('sha256'), e, readTo = -Infinity;   // readTo: how far along the walls the engine has read
+  const make = (fs) => {
+    const eng = new Engine(fs), { reader } = eng, { fill } = reader;
+    reader.fill = (j0, len, ...to) => { readTo = Math.max(readTo, j0 + len); fill.call(reader, j0, len, ...to); };
+    return eng;
+  };
+  runScenario(sc, make, (i, eng, L, R) => {
     e = eng;
     let p = 0; for (const x of L) p += x * x;
-    trace.push({ rms: Math.sqrt(p / L.length), wp: e.wp, zb: e.zb, gn: e.gn, auto: e.auto, theta: e.tel.theta, r: e.tel.r, loss: e.tel.loss, nIn: e.tel.nIn, xg: e.tel.xg, al: e.al, hAl: e.hAl, shake: Math.abs(e.ru[8]), computed: e.reader.computed, slot31: e.reader.tag[31] });
+    trace.push({ rms: Math.sqrt(p / L.length), wp: e.wp, zb: e.zb, gn: e.gn, auto: e.auto, theta: e.tel.theta, r: e.tel.r, loss: e.tel.loss, nIn: e.tel.nIn, xg: e.tel.xg, al: e.al, hAl: e.hAl, shake: Math.abs(e.ru[8]), computed: e.reader.computed, slot31: e.reader.tag[31], readTo });
     add(hash, snapshot(e, L, R));
     if ((i + 1) % SEG === 0 || i === sc.blocks - 1) {
       const tel = e.telemetry();
@@ -58,7 +63,8 @@ const CHECKS = {
   'record-change': (t, e) => e.rec === getRecord('other') && t.at(-1).computed > t[149].computed && loud(t),
   'stylus-change': (t, e) => e.stylus === 'microline' && t[150].computed > t[119].computed && t[300].computed > t[269].computed && loud(t),
   controls: (t, e) => Math.abs(e.wp - e.wSet) < 0.2 && e.wSet > 4.5 && e.p.hum === 1 && t.slice(200, 300).every((b) => b.rms > 0.01) && t[449].zb > 2e-3 && Math.abs(e.al - e.hAl) < 2e-3 && e.zb < 0 && touched(t, t.length - 1),
-  'run-out-wall-end': (t, e) => 2 * e.rec.n % 2048 > 1950 && t.some((b, i) => i && t[i - 1].theta - b.theta > 6),
+  // past the end of the last groove block, not just of the walls
+  'run-out-wall-end': (t, e) => t.at(-1).readTo > Math.ceil(2 * e.rec.n / 2048) * 2048 && t.some((b, i) => i && t[i - 1].theta - b.theta > 6),
   'run-out-skip': (t, e) => t[150].gn === t[149].gn && t[150].theta < e.rec.thetaEnd,
   // swings out at the limited speed, and lets go on arrival
   'cue-rest': (t, e) => t.some((b, i) => i && b.hAl - t[i - 1].hAl > 0.002) && !e.auto && !e.hOn && e.cueUp && Math.abs(e.al - ALPHA_REST) < 1e-3,

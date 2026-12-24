@@ -1,4 +1,4 @@
-// Engine scenarios shared by the engine tests (golden, and later the JS/WASM parity tests).
+// Engine scenarios shared by the engine tests (golden and the JS/WASM comparisons).
 import { makeRecord, CLEAN } from './lib.mjs';
 import { DEFAULT_CONDITION } from '../public/vinyl/src/press.js';
 import { FIELDS } from '../public/vinyl/src/engine.js';

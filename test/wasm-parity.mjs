@@ -18,7 +18,7 @@ function compare(where, want, got, except = []) {
   if (i >= 0 || want.snap.length !== got.snap.length) fail(`${where}: ${fieldName(i, n)} is ${got.snap[i]}, expected ${want.snap[i]}`);
   same(where, 'ringL', want.ringL, got.ringL); same(where, 'ringR', want.ringR, got.ringR);
   if (!except.includes('computed')) same(where, 'tag', want.tag, got.tag);   // the cache is emptied by a recovery
-  if (want.wj0 < 0 || got.wj0 < 0) return;
+  if (want.wj0 === -1e9 || got.wj0 === -1e9) return;   // no window; other negative offsets are before the start of the groove
   // the two windows may start at different places, but hold the same offsets where they overlap
   for (const k of ['wIn', 'wOut']) for (let j = Math.max(want.wj0, got.wj0); j < Math.min(want.wj0, got.wj0) + 128; j++)
     if (!Object.is(want[k][j - want.wj0], got[k][j - got.wj0])) fail(`${where}: ${k} differs at offset ${j}`);
@@ -94,6 +94,7 @@ function dies(name, sc, want, from, arm, sin) {
     },
   });
   if (at < from || at >= LATE) fail(`${name}: died in block ${at}`);
+  if (e.kernel !== null || e.reader.kernel !== null) fail(`${name}: the engine or its reader still has the kernel`);
   if (e.backend !== 'js' || e.setBackend('wasm') !== false || e.setBackend('js') !== true) fail(`${name}: not on JS for good`);
   if (log.reasons.length !== 1 || !/boom/.test(log.reasons[0])) fail(`${name}: reasons given: ${JSON.stringify(log.reasons)}`);
   if (log.blocks !== at + 1 || log.sin !== calls) fail(`${name}: WASM was called after it died in block ${at}`);
@@ -149,6 +150,13 @@ for (const [name, bad] of [['long table', { ...rec, rTab }], ['4 warp terms', { 
     compare(`onFallback throws, block ${i}`, want, state(b, L, R));
   }
   if (calls !== 1) fail(`onFallback: called ${calls} times`);
+}
+// an unknown name is refused and changes nothing
+{
+  const { e } = wasmEngine(48000), out = new Float32Array(128);
+  if (e.setBackend('asm') !== false) fail('setBackend(asm) is not false');
+  e.process(out, out.slice(), 128);
+  if (e.backend !== 'wasm') fail(`after setBackend(asm): backend is ${e.backend}`);
 }
 // without a kernel there is nothing to switch to
 {

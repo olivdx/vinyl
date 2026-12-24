@@ -62,6 +62,16 @@ for (const [name, options, reason] of [
   check(`${name}: logged again`, posted(t, 'log').length === 1);
 }
 
+// the page runs blocks before the record arrives
+{
+  const [js, t] = ['js', 'wasm'].map((backend) => make({ wasm, backend }));
+  const [a, b] = [js, t].map((x) => { const out = [new Float32Array(128), new Float32Array(128)]; x.process([], [out]); return Float32Array.of(...out[0], ...out[1]); });
+  check(`before the record: ${t.e.backend}, logs ${JSON.stringify(posted(t, 'log'))}`, t.e.backend === 'wasm' && !posted(t, 'log').length);
+  same('before the record', b, a);
+  same('record after a block', play('record after a block', t, 60), play('js, record after a block', js, 60));
+  check('record after a block: telemetry', posted(t, 'tel').every((m) => m.backend === 'wasm' && m.wasmOk === true));
+}
+
 // switching while it plays: telemetry comes every 6 blocks
 {
   const t = make({ wasm, backend: 'wasm' }), to = (backend) => () => say(t, { t: 'engine', backend });
