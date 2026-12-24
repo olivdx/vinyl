@@ -6,6 +6,7 @@
 // as fine as the cut, from an 8x band-limited reconstruction of the wall.
 import { TAU, makePolyphase, share } from './dsp.js';
 import { grooveRadius } from './geometry.js';
+import { CTL } from './wasm-kernel.js';
 
 const UP = 8, UT = 32, BS = 1024, SLOTS = 32, DB = 2 * BS;
 
@@ -40,7 +41,9 @@ function roll(fine, c, cap, M) {
 }
 
 export class GrooveReader {
-  constructor(mem) {   // mem: a kernel's views, to keep the arrays in (optional)
+  // mem: a kernel's views, to keep the arrays in; that kernel (wasm-kernel.js) computes the blocks with useKernel (both optional)
+  constructor(mem, kernel = null) {
+    this.kernel = kernel; this.useKernel = false;
     this.up = share(mem?.up, makePolyphase(UT, UP, 1, 9));
     this.rec = null;
     this.rScan = 18e-6;
@@ -51,7 +54,10 @@ export class GrooveReader {
     this.computed = 0;
   }
   setRecord(rec) { this.rec = rec; this.tag.fill(-1); }
-  setScan(r) { if (r !== this.rScan) { this.rScan = r; this.tag.fill(-1); } }
+  setScan(r) {
+    if (this.kernel) this.kernel.views.ctl[CTL.rScan] = r;
+    if (r !== this.rScan) { this.rScan = r; this.tag.fill(-1); }
+  }
 
   // Copy dilated wall offsets D[j0 .. j0+len) (grid = 2 per cut sample) for both walls.
   fill(j0, len, outIn, outOut) {
@@ -67,7 +73,9 @@ export class GrooveReader {
     }
   }
 
-  compute(b, out) {
+  compute(b, out) {   // out: the block's cache slot, which is where the kernel writes it
+    // the kernel has no samples when it has no record, e.g. one too long for it
+    if (this.useKernel && this.kernel?.views.ctl[CTL.n]) { this.kernel.exports.groove_compute(b); this.computed++; return; }
     const rec = this.rec, n = rec.n, up = this.up, i0 = b * BS;
     const r = grooveRadius(rec.rTab, (i0 + BS / 2) * TAU / rec.spr);
     const h = TAU * r / rec.spr / UP;                 // metres of groove per fine sample
