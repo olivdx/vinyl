@@ -1,6 +1,6 @@
 // The integration loop in engine.wasm does exactly what engine-core.js does: same output, state and telemetry, bit for bit.
 import { readFileSync } from 'node:fs';
-import { SCENARIOS, snapshot, getRecord } from './scenarios.mjs';
+import { SCENARIOS, SNAPSHOT_FIELDS, fieldName, snapshot, getRecord } from './scenarios.mjs';
 import { Engine, FIELDS } from '../public/vinyl/src/engine.js';
 import { alphaForRadius, stylusXY } from '../public/vinyl/src/geometry.js';
 import { CTL, createKernel } from '../public/vinyl/src/wasm-kernel.js';
@@ -18,12 +18,6 @@ function wasmEngine(fs, options) {
   return e;
 }
 
-// what a value of snapshot() is, for messages
-const NAMES = [...FIELDS, ...Array.from({ length: 6 }, (_, i) => `s[${i + 26}]`), ...Array.from({ length: 12 }, (_, i) => `fz[${i}]`), ...Array.from({ length: 12 }, (_, i) => `ru[${i}]`),
-  ...['nIn', 'nOut', 'loss', 'cnt', 'peak', 'theta', 'r', 'err', 'vg', 'hc', 'xg'].map((k) => `tel.${k}`),
-  'cueUp', 'hOn', 'hAl', 'auto', 'autoAl', 'hpOn', 'hpT', 'kick', 'motor', 'brake', 'blown', 'wSet', 'computed', ...['xi', 'ze', 'zb', 'al', 'wp', 'xid', 'zed'].map((k) => `blownWhy.${k}`)];
-const nameOf = (i, n) => (i < n ? `outL[${i}]` : i < 2 * n ? `outR[${i - n}]` : NAMES[i - 2 * n]);
-
 const show = (v) => (Object.is(v, -0) ? '-0' : v);
 const raw = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
 function same(where, name, want, got) {
@@ -35,8 +29,8 @@ const ARRAYS = { ringL: (e) => e.ringL, ringR: (e) => e.ringR, wIn: (e) => e.wIn
 const TYPES = ['cueUp', 'hOn', 'hAl', 'auto', 'kick', 'blown', 'blownWhy'];
 function compare(where, a, b, [aL, aR], [bL, bR]) {
   const want = snapshot(a, aL, aR);
-  if (want.length !== 2 * aL.length + NAMES.length) fail('snapshot() has changed: update NAMES');
-  same(where, (i) => nameOf(i, aL.length), want, snapshot(b, bL, bR));
+  if (want.length !== 2 * aL.length + SNAPSHOT_FIELDS) fail('snapshot() has changed: update the names of its fields');
+  same(where, (i) => fieldName(i, aL.length), want, snapshot(b, bL, bR));
   for (const [name, get] of Object.entries(ARRAYS)) same(where, name, get(a), get(b));
   a.reader.blk.forEach((blk, s) => same(where, `blk[${s}]`, blk, b.reader.blk[s]));
   for (const k of TYPES) if (typeof a[k] !== typeof b[k]) fail(`${where}: ${k} is a ${typeof b[k]}, expected a ${typeof a[k]}`);

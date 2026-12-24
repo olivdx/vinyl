@@ -17,6 +17,7 @@ const [RUNS, RECORD, WARM, SETTLE, TIMED] = smoke ? [1, 2, 0.2, 0.2, 0.5] : [5, 
 const VARIANTS = {
   js: () => new Engine(FS),
   'js+groove': () => { const e = new Engine(FS, createKernel(bytes)); e.reader.useKernel = true; return e; },
+  wasm: () => { const e = new Engine(FS, createKernel(bytes)); e.setBackend('wasm'); e.onFallback = (why) => { throw new Error(why); }; return e; },
 };
 const GROUPS = { all: () => true, groove: (c) => c.block, plain: (c) => !c.block };
 

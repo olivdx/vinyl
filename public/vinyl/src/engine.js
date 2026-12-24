@@ -18,9 +18,12 @@ export const STYLI = {
 const NT_PER = 32;
 
 export class Engine {
-  // `kernel` (wasm-kernel.js), if given, holds the arrays in its memory, for this engine alone.
+  // `kernel` (wasm-kernel.js), if given, holds the arrays in its memory, for this engine alone. It is dropped if it fails.
   constructor(fs, kernel = null) {
-    this.kernel = kernel; this.backend = 'js';
+    this.kernel = kernel;
+    this.choice = 'js'; this.backend = 'js';                // what setBackend asked for, and what played the last block
+    this.onFallback = null;                                 // (reason) => void: JS plays although WASM was chosen
+    this.recFits = true; this.told = null;                  // whether the kernel can play the record; the reason last given
     const mem = kernel?.views;
     this.s = share(mem?.s, new Float64Array(32));           // hot state (see FIELDS below)
     this.fs = fs;
@@ -60,6 +63,8 @@ export class Engine {
     this.gn = 0; this.xgP = 0; this.hcP = 1; this.dpIn = -1; this.dpOut = -1;
     this.zs = 0; this.ru = share(mem?.ru, new Float64Array(12)); this.kick = 0;
     this.tel = { nIn: 0, nOut: 0, loss: 0, cnt: 0, peak: 0, theta: 0, r: 0, err: 0, vg: 0, hc: 1, xg: 0 };
+    // what a failing kernel may leave half changed, and room for a copy of it
+    this.saved = kernel ? [this.s, this.fz, this.ru, this.ringL, this.ringR].map((a) => [a, a.slice()]) : null;
   }
 
   setStylus(key) {
@@ -81,7 +86,8 @@ export class Engine {
   }
   setRecord(rec) {
     this.rec = rec; this.reader.setRecord(rec); this.wj0 = -1e9; this.gn = 0;
-    this.kernel?.setRecord(rec);   // the JS code plays the record even if it is too long for the kernel
+    // the kernel takes a limited radius table and 3 warp terms; the JS code plays any record
+    if (this.kernel) this.recFits = this.kernel.setRecord(rec) && !(rec?.warp.length > 3);
   }
   set(o) {
     if (o.stylus) this.setStylus(o.stylus);
@@ -106,7 +112,32 @@ export class Engine {
   platterMove(dTheta) { this.hpT += dTheta; }
   bump(strength = 1) { this.kick += strength; }   // knock on the plinth
 
-  process(outL, outR, n) { process(this, outL, outR, n); }
+  // --- JS or WASM ---
+  // From the next block on. False if there is no kernel, or it has failed.
+  setBackend(name) {
+    if (name === 'wasm' && !this.kernel) return false;
+    if (name !== this.choice) { this.choice = name; this.told = null; }
+    return true;
+  }
+
+  process(outL, outR, n) {
+    if (this.choice !== 'wasm') { this.backend = 'js'; process(this, outL, outR, n); return; }
+    const k = this.kernel, { saved } = this;
+    let why = !this.recFits ? 'the record is too long or too warped for engine.wasm' : !(n >= 0 && n <= k.views.outL.length) ? 'engine.wasm cannot play blocks of this size' : null;
+    if (!why) {
+      for (let i = 0; i < saved.length; i++) saved[i][1].set(saved[i][0]);
+      try { k.process(this, outL, outR, n); this.backend = 'wasm'; this.told = null; return; }
+      catch (e) { why = `engine.wasm failed: ${e?.message ?? e}`; this.dropKernel(); }
+    }
+    this.backend = 'js'; process(this, outL, outR, n);
+    if (why !== this.told) { this.told = why; this.onFallback?.(why); }
+  }
+  // The kernel died in the middle of a block: back to the start of that block, and JS from now on. The arrays stay in its memory.
+  dropKernel() {
+    for (const [a, copy] of this.saved) a.set(copy);
+    this.wj0 = -1e9; this.reader.tag.fill(-1);              // the wall window and a groove block may be half written
+    this.kernel = this.reader.kernel = null; this.choice = 'js';
+  }
 
   telemetry() {
     const t = this.tel, c = Math.max(1, t.cnt);
